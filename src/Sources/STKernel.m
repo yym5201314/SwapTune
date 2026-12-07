@@ -199,8 +199,8 @@ BOOL STKernelConstantsRead(STKernelConstants *constants, NSString **error) {
         !STKernelAddressLooksKernel(values.virtualBase)) {
         if (error) {
             *error = [NSString stringWithFormat:
-                      @"gSystemInfo bases are not kernel addresses (static 0x%llx, kernel 0x%llx)",
-                      values.staticBase, values.kernelBase];
+                      @"gSystemInfo bases are not kernel addresses (static 0x%llx, kernel 0x%llx, virtual 0x%llx, slide 0x%llx)",
+                      values.staticBase, values.kernelBase, values.virtualBase, values.slide];
         }
         return NO;
     }
