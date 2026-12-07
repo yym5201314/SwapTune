@@ -1023,7 +1023,7 @@ int STLocateSwapRun(void) {
                                        STLocSegmentNamed("__DATA") };
     unsigned patterns = 0, chunkFailures = 0, pairFailures = 0, pairRefused = 0;
     unsigned ambiguous = 0, noMatch = 0, unique = 0, missingSegments = 0;
-    const size_t chunk = 64 * 1024;
+    const size_t chunk = 4096;
     uint64_t *buffer = malloc(chunk + 16);
     if (!buffer) {
         printf("cannot allocate scan buffer\n");
@@ -1035,23 +1035,24 @@ int STLocateSwapRun(void) {
             missingSegments++;
             continue;
         }
+        size_t carry = 0;
         for (uint64_t base = segment->start; base < segment->start + segment->size;
              base += chunk) {
-            size_t wanted = (size_t)MIN((uint64_t)(chunk + 16),
+            size_t wanted = (size_t)MIN((uint64_t)chunk,
                                         segment->start + segment->size - base);
-            if (wanted < 24) {
-                break;
-            }
-            if (!STLocRead(base, buffer, wanted)) {
+            if (!STLocRead(base, (uint8_t *)buffer + carry, wanted)) {
                 chunkFailures++;
+                printf("unreadable scan range: 0x%016llx + 0x%zx (%s)\n",
+                       base, wanted, segment->name);
+                carry = 0;
                 continue;
             }
-            size_t count = wanted / 8;
-            for (size_t i = 0; i + 2 < count && i * 8 < chunk; i++) {
+            size_t count = (carry + wanted) / 8;
+            for (size_t i = 0; i + 2 < count; i++) {
                 if (!STLocSwapTripleLooksReal(buffer[i], buffer[i + 1], buffer[i + 2])) {
                     continue;
                 }
-                uint64_t candidate = base + i * 8;
+                uint64_t candidate = base - carry + i * 8;
                 patterns++;
                 printf("pattern at 0x%016llx (offset +0x%llx): %llu / %llu / %llu\n",
                        candidate, candidate - gKernelBase, buffer[i], buffer[i + 1],
@@ -1071,6 +1072,9 @@ int STLocateSwapRun(void) {
                        matches == 1 ? "unique candidate, identity unproven" : "none",
                        pairFailures - failedBefore, pairRefused - refusedBefore);
             }
+            size_t available = carry + wanted;
+            carry = available >= 16 ? 16 : available;
+            memmove(buffer, (uint8_t *)buffer + available - carry, carry);
         }
     }
     free(buffer);
