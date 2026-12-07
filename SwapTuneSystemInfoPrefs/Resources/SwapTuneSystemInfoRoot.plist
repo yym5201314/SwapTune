@@ -10,6 +10,10 @@
         <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>OS Build</string><key>key</key><string>build</string><key>get</key><string>swaptune_system_info_value:</string></dict>
         <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Darwin</string><key>key</key><string>darwin</string><key>get</key><string>swaptune_system_info_value:</string></dict>
         <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Physical Memory</string><key>key</key><string>memory</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Swap Usage</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Total</string><key>key</key><string>swapTotal</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Used</string><key>key</key><string>swapUsed</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Available</string><key>key</key><string>swapAvailable</string><key>get</key><string>swaptune_system_info_value:</string></dict>
     </array>
 </dict>
 </plist>

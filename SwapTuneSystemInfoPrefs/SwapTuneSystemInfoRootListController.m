@@ -31,6 +31,14 @@
         if (swaptune_system_info_read_memory(&bytes)) {
             return [NSString stringWithFormat:@"%.2f GiB", (double)bytes / 1073741824.0];
         }
+    } else if ([key isEqualToString:@"swapTotal"] || [key isEqualToString:@"swapUsed"] ||
+               [key isEqualToString:@"swapAvailable"]) {
+        struct xsw_usage swap;
+        if (swaptune_system_info_read_swap(&swap)) {
+            uint64_t bytes = [key isEqualToString:@"swapTotal"] ? swap.xsu_total :
+                [key isEqualToString:@"swapUsed"] ? swap.xsu_used : swap.xsu_avail;
+            return [NSString stringWithFormat:@"%.2f MiB", (double)bytes / 1048576.0];
+        }
     }
     return @"Unavailable";
 }
