@@ -63,7 +63,7 @@ jobs:
           test -x "$inspect/data/var/jb/usr/bin/swaptune-system-info"
           bundle=var/jb/Library/PreferenceBundles/SwapTuneSystemInfoPrefs.bundle
           test -f "$inspect/data/$bundle/SwapTuneSystemInfoPrefs"
-          xcrun lipo -verify_arch arm64 arm64e "$inspect/data/$bundle/SwapTuneSystemInfoPrefs"
+          xcrun lipo "$inspect/data/$bundle/SwapTuneSystemInfoPrefs" -verify_arch arm64 arm64e
           test -f "$inspect/data/$bundle/Info.plist"
           test -f "$inspect/data/$bundle/SwapTuneSystemInfoRoot.plist"
           test -f "$inspect/data/var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs.plist"
