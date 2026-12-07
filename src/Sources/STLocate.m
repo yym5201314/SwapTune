@@ -733,40 +733,19 @@ static BOOL STLocFindSwapTriple(uint64_t *address, uint64_t *a, uint64_t *b, uin
 }
 
 // vm_num_swap_files_config and vm_num_swap_files are adjacent 32-bit ints. On
-// this XNU they sit 0x90 before the triple — the porting guide's own figure —
-// so that spot is checked first and must match the live file count. Only when
-// it does not is a scan made, and then only a single match is accepted: the
-// neighbours hold plausible-looking ints of their own, and taking the first one
-// is how an earlier build wrote 8 into an int that was not the config.
+// A known relative offset is not proof of identity. Scan the entire window,
+// including that offset, and refuse ambiguous matches.
 static BOOL STLocFindSwapConfig(uint64_t triple, unsigned expectedFiles,
                                 uint64_t *address, uint32_t *config, uint32_t *files) {
     // No gate on the scan window as a whole: near the start of a data segment
     // its lower end is outside the segment while the pair itself is inside, and
     // every read below already refuses an address outside the whitelist.
     uint32_t pair[2] = { 0, 0 };
-    uint64_t probe = triple - 0x90;
-    if (STLocRead(probe, pair, sizeof(pair)) && pair[0] >= 1 && pair[0] <= 64 &&
-        pair[1] <= pair[0] && pair[1] == expectedFiles) {
-        if (address) {
-            *address = probe;
-        }
-        if (config) {
-            *config = pair[0];
-        }
-        if (files) {
-            *files = pair[1];
-        }
-        return YES;
-    }
-
     uint64_t onlyAddress = 0;
     uint32_t onlyConfig = 0;
     uint32_t onlyFiles = 0;
     int matches = 0;
     for (int64_t delta = -0x2000; delta <= 0x2000; delta += 4) {
-        if (delta == -0x90) {
-            continue;
-        }
         uint64_t candidate = triple + (uint64_t)delta;
         if (!STLocRead(candidate, pair, sizeof(pair))) {
             continue;
