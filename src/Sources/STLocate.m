@@ -732,7 +732,7 @@ static BOOL STLocFindSwapTriple(uint64_t *address, uint64_t *a, uint64_t *b, uin
     return NO;
 }
 
-// vm_num_swap_files_config and vm_num_swap_files are adjacent 32-bit ints. On
+// vm_num_swap_files_config and vm_num_swap_files are adjacent 32-bit ints.
 // A known relative offset is not proof of identity. Scan the entire window,
 // including that offset, and refuse ambiguous matches.
 static BOOL STLocFindSwapConfig(uint64_t triple, unsigned expectedFiles,
@@ -969,23 +969,29 @@ int STLocateSwapSetConfig(uint32_t files, BOOL dryRun) {
 
 // Prints every (config, files) candidate near the triple, so an ambiguous match
 // is visible instead of silently taking the first one.
-static int STLocSwapCandidates(uint64_t triple, unsigned expectedFiles) {
-    int found = 0;
+static int STLocSwapCandidates(uint64_t triple, unsigned expectedFiles,
+                               unsigned *failed, unsigned *refused) {
+    int matches = 0;
     for (int64_t delta = -0x2000; delta <= 0x2000; delta += 4) {
         uint64_t probe = triple + (uint64_t)delta;
         uint32_t pair[2] = { 0, 0 };
+        if (!STLocAddressAllowed(probe, sizeof(pair))) {
+            (*refused)++;
+            continue;
+        }
         if (!STLocRead(probe, pair, sizeof(pair))) {
+            (*failed)++;
             continue;
         }
-        if (pair[0] < 1 || pair[0] > 64 || pair[1] > pair[0]) {
+        if (pair[0] < 1 || pair[0] > 64 || pair[1] > pair[0] ||
+            pair[1] != expectedFiles) {
             continue;
         }
-        printf("  candidate at triple%+lld: config %u, files %u%s\n",
-               (long long)delta, pair[0], pair[1],
-               (expectedFiles && pair[1] == expectedFiles) ? "  (files match)" : "");
-        found++;
+        printf("  matching pair at triple%+lld: config %u, files %u\n",
+               (long long)delta, pair[0], pair[1]);
+        matches++;
     }
-    return found;
+    return matches;
 }
 
 int STLocateSwapRun(void) {
@@ -995,56 +1001,86 @@ int STLocateSwapRun(void) {
     printf("kernel base 0x%016llx\n", gKernelBase);
 
     STItem *usage = STProbeNamed(@"vm.swapusage");
-    uint64_t totalBytes = usage.present ? usage.swapTotalBytes : 0;
-    uint64_t pageSize = usage.present ? usage.swapPageSize : 0;
+    if (!usage.present || usage.kind != STKindSwapUsage) {
+        printf("vm.swapusage unavailable or unexpected format; no search performed\n");
+        return 2;
+    }
+    uint64_t totalBytes = usage.swapTotalBytes;
+    uint64_t pageSize = usage.swapPageSize;
     printf("vm.swapusage: total %llu bytes, page %llu\n",
            (unsigned long long)totalBytes, (unsigned long long)pageSize);
 
-    uint64_t triple = 0;
-    uint64_t first = 0;
-    uint64_t second = 0;
-    uint64_t third = 0;
-    if (!STLocFindSwapTriple(&triple, &first, &second, &third, STLocSwapDerivedFiles())) {
-        printf("no swap triple found in __DATA_CONST/__DATA\n");
-        return 2;
-    }
-    printf("triple at 0x%016llx (offset +0x%llx): %llu / %llu / %llu\n",
-           triple, triple - gKernelBase,
-           (unsigned long long)first, (unsigned long long)second,
-           (unsigned long long)third);
-
-    // One swap file is 128 MiB on this line of iOS, which is what the guide's
-    // "640 MB = 5" implies; measure it on disk and derive the count from it, so
-    // a device with another file size is not mis-counted.
     uint64_t perFile = STSwapFileSizeBytes();
     if (perFile == 0) {
-        perFile = 128ull << 20;
+        printf("swap file size unavailable; no pair search performed\n");
+        return 2;
     }
-    unsigned derived = STLocSwapDerivedFiles();
+    unsigned derived = (unsigned)((totalBytes + perFile - 1) / perFile);
     printf("swap capacity implies %u file(s) of %llu MiB each (measured on disk)\n",
            derived, (unsigned long long)(perFile >> 20));
 
-    uint64_t pairAddress = 0;
-    uint32_t config = 0;
-    uint32_t files = 0;
-    if (STLocFindSwapConfig(triple, derived, &pairAddress, &config, &files)) {
-        printf("config pair at 0x%016llx (offset +0x%llx, triple %+lld): "
-               "config %u, files %u\n",
-               pairAddress, pairAddress - gKernelBase,
-               (long long)((int64_t)pairAddress - (int64_t)triple), config, files);
-    } else {
-        printf("no (config, files) pair near the triple matching files == %u\n", derived);
+    const STLocSegment *segments[] = { STLocSegmentNamed("__DATA_CONST"),
+                                       STLocSegmentNamed("__DATA") };
+    unsigned patterns = 0, chunkFailures = 0, pairFailures = 0, pairRefused = 0;
+    unsigned ambiguous = 0, noMatch = 0, unique = 0, missingSegments = 0;
+    const size_t chunk = 64 * 1024;
+    uint64_t *buffer = malloc(chunk + 16);
+    if (!buffer) {
+        printf("cannot allocate scan buffer\n");
+        return 2;
     }
-    printf("all candidates:\n");
-    STLocSwapCandidates(triple, derived);
-
-    if (gChunksRead || gChunksFailed || gReadsRefused) {
-        printf("\nread: %lu ok, %lu failed, %lu refused\n",
-               gChunksRead, gChunksFailed, gReadsRefused);
-    } else {
-        printf("\ncached: the triple and its pair were re-checked without a new scan\n");
+    for (size_t slot = 0; slot < 2; slot++) {
+        const STLocSegment *segment = segments[slot];
+        if (!segment) {
+            missingSegments++;
+            continue;
+        }
+        for (uint64_t base = segment->start; base < segment->start + segment->size;
+             base += chunk) {
+            size_t wanted = (size_t)MIN((uint64_t)(chunk + 16),
+                                        segment->start + segment->size - base);
+            if (wanted < 24) {
+                break;
+            }
+            if (!STLocRead(base, buffer, wanted)) {
+                chunkFailures++;
+                continue;
+            }
+            size_t count = wanted / 8;
+            for (size_t i = 0; i + 2 < count && i * 8 < chunk; i++) {
+                if (!STLocSwapTripleLooksReal(buffer[i], buffer[i + 1], buffer[i + 2])) {
+                    continue;
+                }
+                uint64_t candidate = base + i * 8;
+                patterns++;
+                printf("pattern at 0x%016llx (offset +0x%llx): %llu / %llu / %llu\n",
+                       candidate, candidate - gKernelBase, buffer[i], buffer[i + 1],
+                       buffer[i + 2]);
+                unsigned failedBefore = pairFailures, refusedBefore = pairRefused;
+                int matches = STLocSwapCandidates(candidate, derived, &pairFailures,
+                                                  &pairRefused);
+                if (matches > 1) {
+                    ambiguous++;
+                } else if (matches == 1) {
+                    unique++;
+                } else {
+                    noMatch++;
+                }
+                printf("  %d matching pair(s): %s; %u failed, %u outside whitelist\n",
+                       matches, matches > 1 ? "ambiguous" :
+                       matches == 1 ? "unique candidate, identity unproven" : "none",
+                       pairFailures - failedBefore, pairRefused - refusedBefore);
+            }
+        }
     }
-    return 0;
+    free(buffer);
+    printf("summary: %u pattern(s), %u ambiguous, %u unique, %u without matches; "
+           "%u chunk read(s) failed, %u pair read(s) failed, %u outside whitelist, "
+           "%u segment(s) missing\n",
+           patterns, ambiguous, unique, noMatch, chunkFailures, pairFailures,
+           pairRefused, missingSegments);
+    printf("Read-only evidence only; matching values do not establish identity.\n");
+    return patterns && !chunkFailures && !pairFailures && !missingSegments ? 0 : 2;
 }
 
 int STLocateRun(void) {
