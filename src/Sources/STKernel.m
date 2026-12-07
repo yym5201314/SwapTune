@@ -183,6 +183,26 @@ BOOL STKernelConstantsRead(STKernelConstants *constants, NSString **error) {
     values.sptmBase = STWordAt(STInfoSptmBase);
     values.sptmSlide = STWordAt(STInfoSptmSlide);
 
+#ifdef SWAPTUNE_READ_ONLY
+    // Dopamine 2.x places base and virtBase immediately after staticBase.
+    uint64_t legacyBase = STWordAt(0x10);
+    uint64_t legacyVirtualBase = STWordAt(0x18);
+    if (STKernelAddressLooksKernel(values.staticBase) &&
+        STKernelAddressLooksKernel(legacyBase) &&
+        STKernelAddressLooksKernel(legacyVirtualBase) &&
+        legacyBase - values.staticBase == values.slide) {
+        values.kernelBase = legacyBase;
+        values.virtualBase = legacyVirtualBase;
+        values.virtualSize = STWordAt(0x20);
+        values.physBase = STWordAt(0x28);
+        values.physSize = STWordAt(0x30);
+        values.staticSptmBase = 0;
+        values.staticTxmBase = 0;
+        values.sptmBase = 0;
+        values.sptmSlide = 0;
+    }
+#endif
+
     if (values.kernelBase == 0 && values.staticBase != 0) {
         values.kernelBase = values.staticBase + values.slide;
         values.kernelBaseDerived = YES;
