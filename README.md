@@ -5,7 +5,7 @@ Rootless iOS package with a read-only PreferenceLoader panel and the
 SwapTune System Info. No respring, injected tweak, daemon, kernel memory
 access, swap cleanup, or tuning is included in the package.
 
-Theos target: iPhoneOS 16.5 SDK, arm64, iOS 15.0 minimum deployment target.
+Theos target: iPhoneOS 16.5 SDK, arm64 and arm64e, iOS 15.0 minimum deployment target.
 Build with `sh build.sh rootless` or download the artifact from the
 `Build read-only Rootless deb` workflow on `system-info-deb`.
 The package depends on `preferenceloader`.

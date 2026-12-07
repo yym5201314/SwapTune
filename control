@@ -1,8 +1,8 @@
-Package: dev.pear.swaptune.system-info
+Package: com.axs.swaptune
 Name: SwapTune System Info
 Version: 5.2.0
 Architecture: iphoneos-arm64
 Description: Read-only iOS system information for SwapTune.
-Maintainer: Wei
-Section: Utilities
+Maintainer: Axs
+Section: Axs-Tweaks
 Depends: preferenceloader

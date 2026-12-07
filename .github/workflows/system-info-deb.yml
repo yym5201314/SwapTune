@@ -8,33 +8,50 @@ on:
 permissions:
   contents: read
 
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+  THEOS: ${{ github.workspace }}/theos-roothide
+
 jobs:
   package:
     runs-on: macos-15
+    strategy:
+      matrix:
+        build_variant: [rootless]
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '16.2'
-      - name: Prepare build tools
+      - name: Checkout Theos (RootHide)
+        uses: actions/checkout@v4
+        with:
+          repository: roothide/theos
+          path: theos-roothide
+          submodules: recursive
+      - name: Install iOS SDK (iPhoneOS16.5)
         run: |
-          export THEOS="$RUNNER_TEMP/theos"
-          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
-          brew install ldid dpkg xz
-          git clone --recursive https://github.com/theos/theos.git "$THEOS"
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/ios-sdks"
-          git -C "$RUNNER_TEMP/ios-sdks" sparse-checkout set iPhoneOS16.5.sdk
-          test -d "$RUNNER_TEMP/ios-sdks/iPhoneOS16.5.sdk"
+          sdk_stage="$(mktemp -d)"
+          trap 'rm -rf "$sdk_stage"' EXIT
           mkdir -p "$THEOS/sdks"
-          ln -s "$RUNNER_TEMP/ios-sdks/iPhoneOS16.5.sdk" "$THEOS/sdks/iPhoneOS16.5.sdk"
+          if [ ! -d "$THEOS/sdks/iPhoneOS16.5.sdk" ]; then
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$sdk_stage/sdks"
+            git -C "$sdk_stage/sdks" sparse-checkout set iPhoneOS16.5.sdk
+            cp -R "$sdk_stage/sdks/iPhoneOS16.5.sdk" "$THEOS/sdks/"
+          fi
+      - name: Install Theos dependencies
+        run: |
+          brew install ldid dpkg xz
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
       - name: Build and inspect package
         env:
           PACKAGE_VERSION: 5.2.0-${{ github.run_number }}
         run: |
-          sh build.sh rootless
+          sh build.sh "${{ matrix.build_variant }}"
           set -- packages/*.deb
           test "$#" -eq 1
-          test "$(dpkg-deb -f "$1" Package)" = dev.pear.swaptune.system-info
+          test "$(dpkg-deb -f "$1" Package)" = com.axs.swaptune
           test "$(dpkg-deb -f "$1" Architecture)" = iphoneos-arm64
           dpkg-deb -I "$1"
           dpkg-deb -c "$1"
@@ -46,6 +63,7 @@ jobs:
           test -x "$inspect/data/var/jb/usr/bin/swaptune-system-info"
           bundle=var/jb/Library/PreferenceBundles/SwapTuneSystemInfoPrefs.bundle
           test -f "$inspect/data/$bundle/SwapTuneSystemInfoPrefs"
+          xcrun lipo -verify_arch arm64 arm64e "$inspect/data/$bundle/SwapTuneSystemInfoPrefs"
           test -f "$inspect/data/$bundle/Info.plist"
           test -f "$inspect/data/$bundle/SwapTuneSystemInfoRoot.plist"
           test -f "$inspect/data/var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs.plist"
