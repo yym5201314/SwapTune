@@ -7,6 +7,7 @@
         <key>bundle</key><string>SwapTuneSystemInfoPrefs</string>
         <key>cell</key><string>PSLinkCell</string>
         <key>detail</key><string>SwapTuneSystemInfoRootListController</string>
+        <key>icon</key><string>icon</string>
         <key>isController</key><true/>
         <key>label</key><string>SwapTune System Info</string>
     </dict>

@@ -1,3 +1,6 @@
+DEBUG = 0
+FINALPACKAGE = 1
+
 include SwapTuneBuild.mk
 include $(THEOS)/makefiles/common.mk
 

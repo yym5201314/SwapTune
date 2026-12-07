@@ -66,8 +66,9 @@ jobs:
           xcrun lipo "$inspect/data/$bundle/SwapTuneSystemInfoPrefs" -verify_arch arm64 arm64e
           test -f "$inspect/data/$bundle/Info.plist"
           test -f "$inspect/data/$bundle/SwapTuneSystemInfoRoot.plist"
+          test -f "$inspect/data/$bundle/icon@2x.png"
           test -f "$inspect/data/var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs.plist"
-          if printf '%s\n' "$data_files" | grep -Ev '^(var/jb/usr/bin/swaptune-system-info|var/jb/Library/PreferenceBundles/SwapTuneSystemInfoPrefs\.bundle/(SwapTuneSystemInfoPrefs|Info\.plist|SwapTuneSystemInfoRoot\.plist)|var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs\.plist)$'; then
+          if printf '%s\n' "$data_files" | grep -Ev '^(var/jb/usr/bin/swaptune-system-info|var/jb/Library/PreferenceBundles/SwapTuneSystemInfoPrefs\.bundle/(SwapTuneSystemInfoPrefs|Info\.plist|SwapTuneSystemInfoRoot\.plist|icon@2x\.png)|var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs\.plist)$'; then
             exit 1
           fi
           test -f "$inspect/control/control"
@@ -80,6 +81,6 @@ jobs:
         with:
           tag_name: v5.2.0-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: SwapTune System Info v5.2.0-${{ github.run_number }}
+          name: SwapTune v5.2.0-${{ github.run_number }}
           files: packages/*.deb
           fail_on_unmatched_files: true

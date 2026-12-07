@@ -1,8 +1,11 @@
 Package: com.axs.swaptune
-Name: SwapTune System Info
+Name: SwapTune
 Version: 5.2.0
 Architecture: iphoneos-arm64
 Description: Read-only iOS system information for SwapTune.
 Maintainer: Axs
+Author: Axs
 Section: Axs-Tweaks
 Depends: preferenceloader
+Icon: https://axs66.github.io/pro/icon/swaptune.png
+Sileodepiction: https://axs66.github.io/pro/sileodepiction/swaptune/js.json
