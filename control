@@ -5,3 +5,4 @@ Architecture: iphoneos-arm64
 Description: Read-only iOS system information for SwapTune.
 Maintainer: Wei
 Section: Utilities
+Depends: preferenceloader

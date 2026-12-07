@@ -28,8 +28,10 @@ jobs:
           mkdir -p "$THEOS/sdks"
           ln -s "$RUNNER_TEMP/ios-sdks/iPhoneOS16.5.sdk" "$THEOS/sdks/iPhoneOS16.5.sdk"
       - name: Build and inspect package
+        env:
+          PACKAGE_VERSION: 5.2.0-${{ github.run_number }}
         run: |
-          make package FINALPACKAGE=1 PACKAGE_VERSION="5.2.0-${GITHUB_RUN_NUMBER}"
+          sh build.sh rootless
           set -- packages/*.deb
           test "$#" -eq 1
           test "$(dpkg-deb -f "$1" Package)" = dev.pear.swaptune.system-info
@@ -41,9 +43,15 @@ jobs:
           dpkg-deb -x "$1" "$inspect/data"
           dpkg-deb -e "$1" "$inspect/control"
           data_files="$(cd "$inspect/data" && find . ! -type d | sed 's|^\./||')"
-          test "$data_files" = var/jb/usr/bin/swaptune-system-info
-          test -f "$inspect/data/$data_files"
-          test ! -L "$inspect/data/$data_files"
+          test -x "$inspect/data/var/jb/usr/bin/swaptune-system-info"
+          bundle=var/jb/Library/PreferenceBundles/SwapTuneSystemInfoPrefs.bundle
+          test -f "$inspect/data/$bundle/SwapTuneSystemInfoPrefs"
+          test -f "$inspect/data/$bundle/Info.plist"
+          test -f "$inspect/data/$bundle/SwapTuneSystemInfoRoot.plist"
+          test -f "$inspect/data/var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs.plist"
+          if printf '%s\n' "$data_files" | grep -Ev '^(var/jb/usr/bin/swaptune-system-info|var/jb/Library/PreferenceBundles/SwapTuneSystemInfoPrefs\.bundle/(SwapTuneSystemInfoPrefs|Info\.plist|SwapTuneSystemInfoRoot\.plist)|var/jb/Library/PreferenceLoader/Preferences/SwapTuneSystemInfoPrefs\.plist)$'; then
+            exit 1
+          fi
           test -f "$inspect/control/control"
           control_files="$(cd "$inspect/control" && find . ! -type d | sed 's|^\./||')"
           if printf '%s\n' "$control_files" | grep -Ev '^(control|md5sums)$'; then

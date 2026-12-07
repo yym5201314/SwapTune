@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>title</key><string>SwapTune System Info</string>
+    <key>items</key>
+    <array>
+        <dict><key>cell</key><string>PSGroupCell</string><key>label</key><string>Device</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Model</string><key>key</key><string>model</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>OS Build</string><key>key</key><string>build</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Darwin</string><key>key</key><string>darwin</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+        <dict><key>cell</key><string>PSTitleValueCell</string><key>label</key><string>Physical Memory</string><key>key</key><string>memory</string><key>get</key><string>swaptune_system_info_value:</string></dict>
+    </array>
+</dict>
+</plist>
