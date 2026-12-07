@@ -36,9 +36,16 @@ jobs:
           test "$(dpkg-deb -f "$1" Architecture)" = iphoneos-arm64
           dpkg-deb -I "$1"
           dpkg-deb -c "$1"
-          data_files="$(dpkg-deb --fsys-tarfile "$1" | tar -tf - | sed '/\/$/d;s|^\./||')"
+          inspect="$(mktemp -d)"
+          trap 'rm -rf "$inspect"' EXIT
+          dpkg-deb -x "$1" "$inspect/data"
+          dpkg-deb -e "$1" "$inspect/control"
+          data_files="$(cd "$inspect/data" && find . ! -type d | sed 's|^\./||')"
           test "$data_files" = var/jb/usr/bin/swaptune-system-info
-          control_files="$(dpkg-deb --ctrl-tarfile "$1" | tar -tf - | sed '/\/$/d;s|^\./||')"
+          test -f "$inspect/data/$data_files"
+          test ! -L "$inspect/data/$data_files"
+          test -f "$inspect/control/control"
+          control_files="$(cd "$inspect/control" && find . ! -type d | sed 's|^\./||')"
           if printf '%s\n' "$control_files" | grep -Ev '^(control|md5sums)$'; then
             exit 1
           fi
