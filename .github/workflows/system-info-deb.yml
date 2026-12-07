@@ -6,7 +6,7 @@ on:
     branches: [system-info-deb]
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
@@ -75,8 +75,11 @@ jobs:
           if printf '%s\n' "$control_files" | grep -Ev '^(control|md5sums)$'; then
             exit 1
           fi
-      - uses: actions/upload-artifact@v4
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: swaptune-system-info-rootless
-          path: packages/*.deb
-          if-no-files-found: error
+          tag_name: v5.2.0-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: SwapTune System Info v5.2.0-${{ github.run_number }}
+          files: packages/*.deb
+          fail_on_unmatched_files: true
